@@ -42,7 +42,7 @@ void setup() {
   external_watchdog.begin();
 #endif
 
-#if defined(MESH_DEBUG) && defined(NRF52_PLATFORM)
+#if (defined(MESH_DEBUG) || defined(REPEATER_BOOT_DIAGNOSTICS)) && defined(NRF52_PLATFORM)
   // give some extra time for serial to settle so
   // boot debug messages can be seen on terminal
   unsigned long _serial_start = millis();
@@ -52,6 +52,9 @@ void setup() {
 #endif
 
   delay(1000);
+#ifdef REPEATER_BOOT_DIAGNOSTICS
+  Serial.println("[BOOT] DX-LR30 repeater: initializing board...");
+#endif
   board.begin();
 
 #ifdef DISPLAY_CLASS
@@ -63,8 +66,17 @@ void setup() {
   }
 #endif
 
+#ifdef REPEATER_BOOT_DIAGNOSTICS
+  Serial.println("[BOOT] Initializing SX1262...");
+#endif
   if (!radio_init()) {
     MESH_DEBUG_PRINTLN("Radio init failed!");
+#ifdef REPEATER_BOOT_DIAGNOSTICS
+    while (true) {
+      if (Serial) Serial.println("[BOOT] SX1262 init failed; check radio connection/power.");
+      delay(3000);
+    }
+#endif
     halt();
   }
 
@@ -125,6 +137,9 @@ void setup() {
 #endif
 
   board.onBootComplete();
+#ifdef REPEATER_BOOT_DIAGNOSTICS
+  Serial.println("[BOOT] Repeater ready.");
+#endif
 }
 
 void loop() {

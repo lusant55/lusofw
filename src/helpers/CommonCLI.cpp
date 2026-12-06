@@ -292,6 +292,30 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
     } else if (sender_timestamp == 0 && strcmp(command, "erase") == 0) {
       bool s = _callbacks->formatFileSystem();
       sprintf(reply, "File system erase: %s", s ? "OK" : "Err");
+#if defined(NRF52840_XXAA) && defined(BATTERY_VIA_VDDH)
+    } else if (sender_timestamp == 0 && strcmp(command, "powerregs") == 0) {
+      // Local diagnostic only: read registers without changing power configuration.
+      const uint32_t regout = NRF_UICR->REGOUT0;
+      const uint32_t dcdc0 = NRF_POWER->DCDCEN0;
+      const uint32_t dcdc1 = NRF_POWER->DCDCEN;
+      const uint32_t status = NRF_POWER->MAINREGSTATUS;
+      const char* voltages[] = {"1.8V", "2.1V", "2.4V", "2.7V",
+                                "3.0V", "3.3V", "reserved", "1.8V(default)"};
+      const uint32_t vout = (regout & UICR_REGOUT0_VOUT_Msk) >> UICR_REGOUT0_VOUT_Pos;
+      snprintf(reply, 160,
+               "REGOUT0=%08lX(%s) DCDCEN0=%08lX(%s) DCDCEN=%08lX(%s) MAINREGSTATUS=%08lX(%s)",
+               (unsigned long)regout, voltages[vout],
+               (unsigned long)dcdc0, (dcdc0 & POWER_DCDCEN0_DCDCEN_Msk) ? "ON" : "OFF",
+               (unsigned long)dcdc1, (dcdc1 & POWER_DCDCEN_DCDCEN_Msk) ? "ON" : "OFF",
+               (unsigned long)status,
+               (status & POWER_MAINREGSTATUS_MAINREGSTATUS_Msk) ? "VDDH" : "VDD");
+#endif
+#if defined(BATTERY_VIA_VDDH)
+    } else if (strcmp(command, "battery") == 0) {
+      const uint16_t mv = _board->getBattMilliVolts();
+      snprintf(reply, 160, "VDDH: %u mV; USB VBUS: %s", (unsigned)mv,
+               _board->isExternalPowered() ? "present" : "absent");
+#endif
     } else if (memcmp(command, "ver", 3) == 0) {
       sprintf(reply, "%s (%s)", _callbacks->getFirmwareVer(), _callbacks->getBuildDate());
     } else if (memcmp(command, "board", 5) == 0) {
